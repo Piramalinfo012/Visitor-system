@@ -1,0 +1,248 @@
+import React, { useState, useRef } from 'react';
+import { Search, LogOut, Eye, Clock, User, Building2, Printer, Download, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import { Visitor } from '../types';
+import { cn, formatDate } from '../lib/utils';
+import VisitorPass from './VisitorPass';
+
+interface VisitorTableProps {
+  visitors: Visitor[];
+  onExit: (id: string) => void;
+  isLoading: boolean;
+}
+
+export default function VisitorTable({ visitors, onExit, isLoading }: VisitorTableProps) {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+  const [printingVisitor, setPrintingVisitor] = useState<Visitor | null>(null);
+  const passRef = useRef<HTMLDivElement>(null);
+
+  const filteredVisitors = visitors.filter(v => 
+    v.contactNo.includes(searchTerm) ||
+    v.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    v.meetingPerson.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    v.visitorName.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const handleDownloadPDF = async (visitor: Visitor) => {
+    setPrintingVisitor(visitor);
+    
+    // Small delay to ensure the pass is rendered in the DOM
+    setTimeout(async () => {
+      const element = document.getElementById(`visitor-pass-${visitor.id}`);
+      if (!element) return;
+
+      try {
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: [canvas.width * 0.264583 / 2, canvas.height * 0.264583 / 2]
+        });
+
+        pdf.addImage(imgData, 'PNG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight());
+        pdf.save(`Visitor_Pass_${visitor.visitorName.replace(/\s+/g, '_')}.pdf`);
+      } catch (error) {
+        console.error('Error generating PDF:', error);
+      } finally {
+        setPrintingVisitor(null);
+      }
+    }, 100);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Hidden Pass for PDF Generation */}
+      <div className="fixed -left-[9999px] top-0">
+        {printingVisitor && <VisitorPass visitor={printingVisitor} />}
+      </div>
+
+      {/* Search Bar */}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Search by name, contact, company..."
+          className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-winter-slate outline-none transition-all shadow-sm"
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+        />
+      </div>
+
+      {/* Table Container */}
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[800px]">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-100">
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Visitor</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Purpose</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Meeting With</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Timestamps</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {isLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <tr key={i} className="animate-pulse">
+                    <td colSpan={6} className="px-6 py-8">
+                      <div className="h-12 bg-slate-100 rounded-lg w-full" />
+                    </td>
+                  </tr>
+                ))
+              ) : filteredVisitors.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400 italic">
+                    No visitors found matching your search.
+                  </td>
+                </tr>
+              ) : (
+                filteredVisitors.map((visitor) => (
+                  <motion.tr 
+                    layout
+                    key={visitor.id} 
+                    className="hover:bg-slate-50/50 transition-colors group"
+                  >
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div 
+                          className="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 cursor-zoom-in group/photo shrink-0"
+                          onClick={() => visitor.photo && setSelectedPhoto(visitor.photo)}
+                        >
+                          {visitor.photo ? (
+                            <img 
+                              src={visitor.photo} 
+                              alt="Visitor" 
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover/photo:scale-125" 
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center bg-slate-50 text-slate-300">
+                              <User className="w-6 h-6" />
+                            </div>
+                          )}
+                          {visitor.photo && (
+                            <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/photo:opacity-100 transition-opacity flex items-center justify-center">
+                              <Eye className="w-4 h-4 text-white" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{visitor.visitorName}</p>
+                          <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
+                            {visitor.contactNo} • {visitor.company}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <p className="text-sm text-slate-700 font-bold">{visitor.purpose}</p>
+                      {visitor.remark && <p className="text-xs text-slate-400 truncate max-w-[150px]">{visitor.remark}</p>}
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2 text-sm text-slate-700 font-medium">
+                        <User className="w-4 h-4 text-slate-400" />
+                        {visitor.meetingPerson}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                        <span className={cn(
+                          "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
+                          visitor.status === 'IN' 
+                            ? "bg-winter-light/30 text-winter-slate" 
+                            : "bg-winter-muted/30 text-winter-dark"
+                        )}>
+                        {visitor.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="space-y-1">
+                        <p className="text-[10px] text-slate-500 flex items-center gap-1 font-bold">
+                          <Clock className="w-3 h-3 text-winter-slate" /> IN: {formatDate(visitor.timestamp)}
+                        </p>
+                        {visitor.exitTime && (
+                          <p className="text-[10px] text-slate-500 flex items-center gap-1 font-bold">
+                            <Clock className="w-3 h-3 text-winter-muted" /> OUT: {formatDate(visitor.exitTime)}
+                          </p>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => handleDownloadPDF(visitor)}
+                          disabled={printingVisitor !== null}
+                          className="p-2 text-slate-400 hover:text-winter-slate hover:bg-winter-slate/10 rounded-lg transition-all active:scale-95"
+                          title="Download Pass"
+                        >
+                          <Download className="w-5 h-5" />
+                        </button>
+                        {visitor.status === 'IN' ? (
+                          <button
+                            onClick={() => onExit(visitor.rowIndex?.toString() || visitor.id)}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-winter-slate/10 text-winter-slate rounded-lg text-sm font-black hover:bg-winter-slate hover:text-white transition-all active:scale-95 shadow-sm"
+                          >
+                            <LogOut className="w-4 h-4" />
+                            OUT
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 font-black uppercase italic">
+                            Done
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  </motion.tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Photo Preview Modal */}
+      <AnimatePresence>
+        {selectedPhoto && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSelectedPhoto(null)}
+            className="fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4 md:p-8"
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="relative max-w-3xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              <img 
+                src={selectedPhoto} 
+                alt="Visitor Large" 
+                className="w-full h-auto max-h-[80vh] object-contain bg-slate-50" 
+                referrerPolicy="no-referrer"
+              />
+              <button 
+                onClick={() => setSelectedPhoto(null)}
+                className="absolute top-4 right-4 bg-white/20 hover:bg-white/40 text-white p-2 rounded-full backdrop-blur-md transition-all shadow-lg"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

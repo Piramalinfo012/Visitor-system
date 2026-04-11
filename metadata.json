@@ -1,0 +1,5 @@
+{
+  "name": "Visitor FMS - Piramal Petroleum",
+  "description": "A production-ready Visitor Management System for Piramal Petroleum Pvt. Ltd with camera integration and real-time tracking.",
+  "requestFramePermissions": ["camera"]
+}
