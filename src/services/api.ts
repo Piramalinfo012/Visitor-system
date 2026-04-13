@@ -1,6 +1,7 @@
 import { Visitor, VisitorFormData, User } from '../types';
+import { toast } from 'react-hot-toast';
 
-const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzZ0xsbzbywcVaQjkjzquUG94Jv1KOsq43Wlvj31euwoste1OLdkeCdTeJ2Ejbh5FjE/exec';
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyKJxoGHhlGjkiAUEenbxT3KeHIGH0myl_Ot5pLP1ARNDpmHmsa9IGCq6nUh-sKv3_wSA/exec';
 const VISITOR_SHEET = 'Visitor';
 const LOGIN_SHEET = 'Login';
 
@@ -21,6 +22,23 @@ export const visitorService = {
         if (!val) return undefined;
         const date = new Date(val);
         return isNaN(date.getTime()) ? undefined : date.toISOString();
+      };
+
+      const getDirectDriveUrl = (url: string | null) => {
+        if (!url || typeof url !== 'string') return null;
+        const trimmed = url.trim();
+        if (!trimmed || trimmed === '') return null;
+        
+        if (trimmed.includes('drive.google.com')) {
+          // Extract ID from various Drive URL formats (file/d/ID, uc?id=ID, open?id=ID, etc.)
+          // IDs are typically 33 characters long and contain alphanumeric, underscores, and hyphens
+          const idMatch = trimmed.match(/[-\w]{25,}/);
+          if (idMatch) {
+            // Using the most reliable direct link format for Google Drive images
+            return `https://lh3.googleusercontent.com/d/${idMatch[0]}`;
+          }
+        }
+        return trimmed;
       };
 
       // Use a more efficient mapping and filtering
@@ -48,7 +66,7 @@ export const visitorService = {
           visitStatus: row[12]?.toString() as any || 'Pending',
           exitTime: safeIsoDate(row[9]),
           finalRemark: row[10]?.toString() || '',
-          photo: row[11]?.toString() || null,
+          photo: getDirectDriveUrl(row[11]?.toString() || null),
           rowIndex: i + 4
         });
       }
@@ -71,18 +89,28 @@ export const visitorService = {
         // Strip the base64 prefix
         const base64Data = data.photo.split(',')[1];
         
-        const uploadParams = new URLSearchParams();
-        uploadParams.append('action', 'uploadFile');
-        uploadParams.append('base64Data', base64Data);
-        uploadParams.append('fileName', `Visitor_${data.visitorName.replace(/\s+/g, '_')}_${Date.now()}.jpg`);
-        uploadParams.append('mimeType', 'image/jpeg');
-        uploadParams.append('folderId', '1b2g7N4dtBXcWZPCKTdM0JzuNQNDYUpPj');
-
         try {
+          // Log size for debugging
+          console.log(`Photo base64 size: ${(base64Data.length / 1024).toFixed(2)} KB`);
+          
+          // Use JSON for the upload to handle large base64 strings more reliably
           const uploadRes = await fetch(GAS_API_URL, {
             method: 'POST',
-            body: uploadParams
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8',
+            },
+            body: JSON.stringify({
+              action: 'uploadFile',
+              base64Data: base64Data,
+              fileName: `Visitor_${data.visitorName.replace(/\s+/g, '_')}_${Date.now()}.jpg`,
+              mimeType: 'image/jpeg',
+              folderId: '1b2g7N4dtBXcWZPCKTdM0JzuNQNDYUpPj'
+            })
           });
+          
+          if (!uploadRes.ok) {
+            throw new Error(`HTTP error! status: ${uploadRes.status}`);
+          }
           
           const uploadResult = await uploadRes.json();
           console.log('Upload result from GAS:', uploadResult);
@@ -91,11 +119,13 @@ export const visitorService = {
             photoUrl = uploadResult.fileUrl;
             console.log('Photo uploaded successfully. URL:', photoUrl);
           } else {
-            console.error('Photo upload failed in GAS:', uploadResult.error || uploadResult.message);
-            // We continue even if photo fails, to at least save the data
+            const errorMsg = uploadResult.error || uploadResult.message || 'Unknown error';
+            console.error('Photo upload failed in GAS:', errorMsg);
+            toast.error(`Photo upload failed: ${errorMsg}. Continuing with entry...`);
           }
         } catch (uploadErr) {
           console.error('Network error during photo upload:', uploadErr);
+          toast.error('Network error uploading photo. Continuing with entry...');
         }
       }
 

@@ -186,7 +186,7 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
               Visitor Traffic (Last 7 Days)
             </h3>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-64 w-full min-h-[256px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trafficData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
@@ -226,7 +226,7 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
               Purpose Breakdown
             </h3>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-64 w-full min-h-[256px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={purposeData} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />

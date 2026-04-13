@@ -51,8 +51,9 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
       img.src = base64Str;
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 300;
-        const MAX_HEIGHT = 300;
+        // Increased resolution for better clarity while staying within GAS limits
+        const MAX_WIDTH = 800;
+        const MAX_HEIGHT = 800;
         let width = img.width;
         let height = img.height;
 
@@ -71,9 +72,15 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, width, height);
-        // Aggressive compression for Google Apps Script limits
-        resolve(canvas.toDataURL('image/jpeg', 0.4));
+        if (ctx) {
+          // Use better image smoothing
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, width, height);
+        }
+        
+        // JPEG at 0.6 quality provides a good balance of size and clarity
+        resolve(canvas.toDataURL('image/jpeg', 0.6));
       };
     });
   };
