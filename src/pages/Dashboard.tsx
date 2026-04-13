@@ -20,7 +20,7 @@ interface DashboardProps {
   onLogout: () => void;
 }
 
-type Page = 'dashboard' | 'visitors' | 'history' | 'settings';
+type Page = 'dashboard' | 'visitors' | 'history';
 type TimeRange = 'today' | 'all';
 
 export default function Dashboard({ user, onLogout }: DashboardProps) {
@@ -89,11 +89,63 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
   const handleNewEntry = async (data: VisitorFormData) => {
     try {
       setIsSubmitting(true);
+      
+      // Create a temporary optimistic visitor object to show in the UI immediately
+      const optimisticVisitor: Visitor = {
+        id: `TEMP-${Date.now()}`,
+        visitorName: data.visitorName,
+        contactNo: data.contactNo,
+        company: data.company,
+        purpose: data.purpose,
+        meetingPerson: data.meetingPerson,
+        remark: data.remark,
+        status: 'IN',
+        visitStatus: 'Pending',
+        timestamp: new Date().toISOString(),
+        photo: data.photo || '',
+        rowIndex: -1 // Temporary
+      };
+
+      // Update local state immediately for faster UI feedback
+      setVisitors(prev => [optimisticVisitor, ...prev]);
+      
+      // Perform the actual save
       await visitorService.saveVisitor(data);
-      toast.success('Visitor entry recorded in Google Sheet');
-      fetchVisitors(true); // Silent refresh
+      toast.success('Visitor entry recorded successfully');
+      
+      // Refresh to get the real data (with correct IDs and row indices)
+      fetchVisitors(true); 
     } catch (error) {
       toast.error('Failed to save visitor entry');
+      // Revert optimistic update on error
+      fetchVisitors(true);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEditVisitor = async (rowIndex: number, data: Partial<VisitorFormData>) => {
+    try {
+      setIsSubmitting(true);
+      await visitorService.updateVisitor(rowIndex, data);
+      toast.success('Visitor updated successfully');
+      fetchVisitors(true);
+    } catch (error) {
+      toast.error('Failed to update visitor');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteVisitor = async (rowIndex: number) => {
+    if (!window.confirm('Are you sure you want to delete this visitor?')) return;
+    try {
+      setIsSubmitting(true);
+      await visitorService.deleteVisitor(rowIndex);
+      toast.success('Visitor deleted successfully');
+      fetchVisitors(true);
+    } catch (error) {
+      toast.error('Failed to delete visitor');
     } finally {
       setIsSubmitting(false);
     }
@@ -340,6 +392,8 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
           <VisitorsPage 
             visitors={visitors} 
             onExit={(id) => setExitVisitorId(id)} 
+            onEdit={handleEditVisitor}
+            onDelete={handleDeleteVisitor}
             isLoading={isLoading} 
             onNewEntry={handleNewEntry}
             isSubmitting={isSubmitting}
@@ -396,15 +450,6 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
             )}
           >
             <History className="w-5 h-5" /> History
-          </button>
-          <button 
-            onClick={() => setActivePage('settings')}
-            className={cn(
-              "w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all",
-              activePage === 'settings' ? "bg-winter-slate text-white" : "text-white/60 hover:text-white hover:bg-white/10"
-            )}
-          >
-            <Settings className="w-5 h-5" /> Settings
           </button>
           <button 
             onClick={onLogout}

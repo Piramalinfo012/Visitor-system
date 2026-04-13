@@ -1,22 +1,26 @@
 import React, { useState, useRef } from 'react';
-import { Search, LogOut, Eye, Clock, User, Building2, Printer, Download, X } from 'lucide-react';
+import { Search, LogOut, Eye, Clock, User, Building2, Printer, Download, X, Edit2, Trash2, Save } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { Visitor } from '../types';
+import { Visitor, VisitorFormData } from '../types';
 import { cn, formatDate } from '../lib/utils';
 import VisitorPass from './VisitorPass';
 
 interface VisitorTableProps {
   visitors: Visitor[];
   onExit: (id: string) => void;
+  onEdit?: (rowIndex: number, data: Partial<VisitorFormData>) => Promise<void>;
+  onDelete?: (rowIndex: number) => Promise<void>;
   isLoading: boolean;
 }
 
-export default function VisitorTable({ visitors, onExit, isLoading }: VisitorTableProps) {
+export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoading }: VisitorTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [printingVisitor, setPrintingVisitor] = useState<Visitor | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editData, setEditData] = useState<Partial<VisitorFormData>>({});
   const passRef = useRef<HTMLDivElement>(null);
 
   const filteredVisitors = visitors.filter(v => 
@@ -56,6 +60,80 @@ export default function VisitorTable({ visitors, onExit, isLoading }: VisitorTab
         setPrintingVisitor(null);
       }
     }, 100);
+  };
+
+  const handlePrint = async (visitor: Visitor) => {
+    setPrintingVisitor(visitor);
+    
+    // Small delay to ensure the pass is rendered in the DOM
+    setTimeout(async () => {
+      const element = document.getElementById(`visitor-pass-${visitor.id}`);
+      if (!element) return;
+
+      try {
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        
+        // Create a temporary window for printing
+        const printWindow = window.open('', '_blank');
+        if (printWindow) {
+          printWindow.document.write(`
+            <html>
+              <head>
+                <title>Print Visitor Pass</title>
+                <style>
+                  body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+                  img { max-width: 100%; height: auto; }
+                  @page { size: auto; margin: 0mm; }
+                </style>
+              </head>
+              <body>
+                <img src="${imgData}" />
+                <script>
+                  window.onload = () => {
+                    window.print();
+                    setTimeout(() => window.close(), 500);
+                  };
+                </script>
+              </body>
+            </html>
+          `);
+          printWindow.document.close();
+        }
+      } catch (error) {
+        console.error('Error printing pass:', error);
+      } finally {
+        setPrintingVisitor(null);
+      }
+    }, 100);
+  };
+
+  const handleStartEdit = (visitor: Visitor) => {
+    setEditingId(visitor.id);
+    setEditData({
+      visitorName: visitor.visitorName,
+      contactNo: visitor.contactNo,
+      company: visitor.company,
+      purpose: visitor.purpose,
+      meetingPerson: visitor.meetingPerson,
+      remark: visitor.remark || ''
+    });
+  };
+
+  const handleSaveEdit = async (visitor: Visitor) => {
+    if (!onEdit || !visitor.rowIndex) return;
+    await onEdit(visitor.rowIndex, editData);
+    setEditingId(null);
+  };
+
+  const handleDelete = async (visitor: Visitor) => {
+    if (!onDelete || !visitor.rowIndex) return;
+    await onDelete(visitor.rowIndex);
   };
 
   return (
@@ -137,23 +215,78 @@ export default function VisitorTable({ visitors, onExit, isLoading }: VisitorTab
                             </div>
                           )}
                         </div>
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900 truncate">{visitor.visitorName}</p>
-                          <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
-                            {visitor.contactNo} • {visitor.company}
-                          </p>
+                        <div className="min-w-0 flex-1">
+                          {editingId === visitor.id ? (
+                            <div className="space-y-2">
+                              <input
+                                className="w-full px-2 py-1 text-sm border rounded"
+                                value={editData.visitorName}
+                                onChange={e => setEditData({ ...editData, visitorName: e.target.value })}
+                              />
+                              <div className="flex gap-2">
+                                <input
+                                  className="w-1/2 px-2 py-1 text-xs border rounded"
+                                  value={editData.contactNo}
+                                  onChange={e => setEditData({ ...editData, contactNo: e.target.value })}
+                                />
+                                <input
+                                  className="w-1/2 px-2 py-1 text-xs border rounded"
+                                  value={editData.company}
+                                  onChange={e => setEditData({ ...editData, company: e.target.value })}
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <p className="font-bold text-slate-900 truncate">{visitor.visitorName}</p>
+                              <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
+                                {visitor.contactNo} • {visitor.company}
+                              </p>
+                            </>
+                          )}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <p className="text-sm text-slate-700 font-bold">{visitor.purpose}</p>
-                      {visitor.remark && <p className="text-xs text-slate-400 truncate max-w-[150px]">{visitor.remark}</p>}
+                      {editingId === visitor.id ? (
+                        <div className="space-y-2">
+                          <select
+                            className="w-full px-2 py-1 text-xs border rounded"
+                            value={editData.purpose}
+                            onChange={e => setEditData({ ...editData, purpose: e.target.value })}
+                          >
+                            <option value="Meeting">Meeting</option>
+                            <option value="Delivery">Delivery</option>
+                            <option value="Interview">Interview</option>
+                            <option value="Service / Repair">Service / Repair</option>
+                            <option value="Other">Other</option>
+                          </select>
+                          <input
+                            className="w-full px-2 py-1 text-xs border rounded"
+                            value={editData.remark}
+                            onChange={e => setEditData({ ...editData, remark: e.target.value })}
+                          />
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-sm text-slate-700 font-bold">{visitor.purpose}</p>
+                          {visitor.remark && <p className="text-xs text-slate-400 truncate max-w-[150px]">{visitor.remark}</p>}
+                        </>
+                      )}
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-2 text-sm text-slate-700 font-medium">
-                        <User className="w-4 h-4 text-slate-400" />
-                        {visitor.meetingPerson}
-                      </div>
+                      {editingId === visitor.id ? (
+                        <input
+                          className="w-full px-2 py-1 text-xs border rounded"
+                          value={editData.meetingPerson}
+                          onChange={e => setEditData({ ...editData, meetingPerson: e.target.value })}
+                        />
+                      ) : (
+                        <div className="flex items-center gap-2 text-sm text-slate-700 font-medium">
+                          <User className="w-4 h-4 text-slate-400" />
+                          {visitor.meetingPerson}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                         <span className={cn(
@@ -179,26 +312,73 @@ export default function VisitorTable({ visitors, onExit, isLoading }: VisitorTab
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleDownloadPDF(visitor)}
-                          disabled={printingVisitor !== null}
-                          className="p-2 text-slate-400 hover:text-winter-slate hover:bg-winter-slate/10 rounded-lg transition-all active:scale-95"
-                          title="Download Pass"
-                        >
-                          <Download className="w-5 h-5" />
-                        </button>
-                        {visitor.status === 'IN' ? (
-                          <button
-                            onClick={() => onExit(visitor.rowIndex?.toString() || visitor.id)}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-winter-slate/10 text-winter-slate rounded-lg text-sm font-black hover:bg-winter-slate hover:text-white transition-all active:scale-95 shadow-sm"
-                          >
-                            <LogOut className="w-4 h-4" />
-                            OUT
-                          </button>
+                        {editingId === visitor.id ? (
+                          <>
+                            <button
+                              onClick={() => handleSaveEdit(visitor)}
+                              className="p-2 text-emerald-500 hover:bg-emerald-50 rounded-lg transition-all"
+                              title="Save Changes"
+                            >
+                              <Save className="w-5 h-5" />
+                            </button>
+                            <button
+                              onClick={() => setEditingId(null)}
+                              className="p-2 text-slate-400 hover:bg-slate-50 rounded-lg transition-all"
+                              title="Cancel"
+                            >
+                              <X className="w-5 h-5" />
+                            </button>
+                          </>
                         ) : (
-                          <span className="text-[10px] text-slate-400 font-black uppercase italic">
-                            Done
-                          </span>
+                          <>
+                            {onEdit && visitor.status === 'IN' && (
+                              <button
+                                onClick={() => handleStartEdit(visitor)}
+                                className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-all"
+                                title="Edit Visitor"
+                              >
+                                <Edit2 className="w-5 h-5" />
+                              </button>
+                            )}
+                            {onDelete && (
+                              <button
+                                onClick={() => handleDelete(visitor)}
+                                className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+                                title="Delete Visitor"
+                              >
+                                <Trash2 className="w-5 h-5" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handlePrint(visitor)}
+                              disabled={printingVisitor !== null}
+                              className="p-2 text-slate-400 hover:text-winter-slate hover:bg-winter-slate/10 rounded-lg transition-all active:scale-95"
+                              title="Print Pass"
+                            >
+                              <Printer className="w-5 h-5" />
+                            </button>
+                            <button
+                              onClick={() => handleDownloadPDF(visitor)}
+                              disabled={printingVisitor !== null}
+                              className="p-2 text-slate-400 hover:text-winter-slate hover:bg-winter-slate/10 rounded-lg transition-all active:scale-95"
+                              title="Download Pass"
+                            >
+                              <Download className="w-5 h-5" />
+                            </button>
+                            {visitor.status === 'IN' ? (
+                              <button
+                                onClick={() => onExit(visitor.rowIndex?.toString() || visitor.id)}
+                                className="inline-flex items-center gap-2 px-4 py-2 bg-winter-slate/10 text-winter-slate rounded-lg text-sm font-black hover:bg-winter-slate hover:text-white transition-all active:scale-95 shadow-sm"
+                              >
+                                <LogOut className="w-4 h-4" />
+                                OUT
+                              </button>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 font-black uppercase italic">
+                                Done
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>

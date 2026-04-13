@@ -8,12 +8,14 @@ import { Visitor, VisitorFormData } from '../types';
 interface VisitorsPageProps {
   visitors: Visitor[];
   onExit: (id: string) => void;
+  onEdit: (rowIndex: number, data: Partial<VisitorFormData>) => Promise<void>;
+  onDelete: (rowIndex: number) => Promise<void>;
   isLoading: boolean;
   onNewEntry: (data: VisitorFormData) => Promise<void>;
   isSubmitting: boolean;
 }
 
-export default function VisitorsPage({ visitors, onExit, isLoading, onNewEntry, isSubmitting }: VisitorsPageProps) {
+export default function VisitorsPage({ visitors, onExit, onEdit, onDelete, isLoading, onNewEntry, isSubmitting }: VisitorsPageProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   // Filter for Today's entries that are still "IN"
@@ -68,6 +70,8 @@ export default function VisitorsPage({ visitors, onExit, isLoading, onNewEntry, 
         <VisitorTable 
           visitors={activeVisitors} 
           onExit={onExit} 
+          onEdit={onEdit}
+          onDelete={onDelete}
           isLoading={isLoading} 
         />
       </div>

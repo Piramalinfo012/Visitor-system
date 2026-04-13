@@ -206,6 +206,59 @@ export const visitorService = {
     }
   },
 
+  async updateVisitor(rowIndex: number, data: Partial<VisitorFormData>): Promise<any> {
+    try {
+      // rowData index mapping:
+      // Name(2), Contact(3), Co(4), Purp(5), Person(6), Rem1(7)
+      const rowData: any[] = [];
+      if (data.visitorName) rowData[2] = data.visitorName;
+      if (data.contactNo) rowData[3] = data.contactNo;
+      if (data.company) rowData[4] = data.company;
+      if (data.purpose) rowData[5] = data.purpose;
+      if (data.meetingPerson) rowData[6] = data.meetingPerson;
+      if (data.remark) rowData[7] = data.remark;
+
+      const updateParams = new URLSearchParams();
+      updateParams.append('action', 'update');
+      updateParams.append('sheetName', VISITOR_SHEET);
+      updateParams.append('rowIndex', rowIndex.toString());
+      updateParams.append('rowData', JSON.stringify(rowData));
+
+      const response = await fetch(GAS_API_URL, {
+        method: 'POST',
+        body: updateParams
+      });
+      
+      const result = await response.json();
+      if (!result.success) throw new Error(result.error);
+      return result;
+    } catch (error) {
+      console.error('Error updating visitor:', error);
+      throw error;
+    }
+  },
+
+  async deleteVisitor(rowIndex: number): Promise<any> {
+    try {
+      const deleteParams = new URLSearchParams();
+      deleteParams.append('action', 'delete');
+      deleteParams.append('sheetName', VISITOR_SHEET);
+      deleteParams.append('rowIndex', rowIndex.toString());
+
+      const response = await fetch(GAS_API_URL, {
+        method: 'POST',
+        body: deleteParams
+      });
+      
+      const result = await response.json();
+      if (!result.success) throw new Error(result.error);
+      return result;
+    } catch (error) {
+      console.error('Error deleting visitor:', error);
+      throw error;
+    }
+  },
+
   async login(userId: string, password: string): Promise<User | null> {
     try {
       const response = await fetch(`${GAS_API_URL}?sheet=${LOGIN_SHEET}`);
