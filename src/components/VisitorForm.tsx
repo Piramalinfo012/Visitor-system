@@ -25,17 +25,44 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+
   const startCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      // Request camera with flexible constraints for better compatibility
+      const constraints = {
+        video: {
+          facingMode: facingMode,
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
+      
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        setIsCameraActive(true);
+        // Ensure video plays on mobile
+        videoRef.current.setAttribute('playsinline', 'true');
+        videoRef.current.setAttribute('autoplay', 'true');
+        videoRef.current.setAttribute('muted', 'true');
+        
+        videoRef.current.onloadedmetadata = () => {
+          videoRef.current?.play().catch(e => console.error("Error playing video:", e));
+          setIsCameraActive(true);
+        };
       }
     } catch (err) {
       console.error("Error accessing camera:", err);
-      alert("Could not access camera. Please ensure permissions are granted.");
+      toast.error("Could not access camera. Please check permissions.");
     }
+  };
+
+  const toggleCamera = () => {
+    stopCamera();
+    setFacingMode(prev => prev === 'user' ? 'environment' : 'user');
+    // Small delay to ensure cleanup
+    setTimeout(startCamera, 100);
   };
 
   const stopCamera = () => {
@@ -307,6 +334,16 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                       />
                     )}
                   </AnimatePresence>
+                  
+                  {/* Camera Switch Button */}
+                  <button
+                    type="button"
+                    onClick={toggleCamera}
+                    className="absolute top-4 right-4 bg-black/40 hover:bg-black/60 text-white p-2 rounded-full backdrop-blur-md transition-all z-30"
+                    title="Switch Camera"
+                  >
+                    <RefreshCcw className="w-5 h-5" />
+                  </button>
                 </div>
               ) : photo ? (
                 <motion.div 
