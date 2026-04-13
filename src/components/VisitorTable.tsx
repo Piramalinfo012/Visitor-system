@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Search, LogOut, Eye, Clock, User, Building2, Printer, Download, X, Edit2, Trash2, Save } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'react-hot-toast';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Visitor, VisitorFormData } from '../types';
@@ -64,11 +65,16 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
 
   const handlePrint = async (visitor: Visitor) => {
     setPrintingVisitor(visitor);
+    const toastId = toast.loading("Preparing pass for printing...");
     
     // Small delay to ensure the pass is rendered in the DOM
     setTimeout(async () => {
       const element = document.getElementById(`visitor-pass-${visitor.id}`);
-      if (!element) return;
+      if (!element) {
+        toast.error("Could not find pass element", { id: toastId });
+        setPrintingVisitor(null);
+        return;
+      }
 
       try {
         const canvas = await html2canvas(element, {
@@ -79,10 +85,19 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
         
         const imgData = canvas.toDataURL('image/png');
         
-        // Create a temporary window for printing
-        const printWindow = window.open('', '_blank');
-        if (printWindow) {
-          printWindow.document.write(`
+        // Create a hidden iframe for printing
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow?.document;
+        if (doc) {
+          doc.write(`
             <html>
               <head>
                 <title>Print Visitor Pass</title>
@@ -97,16 +112,25 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                 <script>
                   window.onload = () => {
                     window.print();
-                    setTimeout(() => window.close(), 500);
                   };
                 </script>
               </body>
             </html>
           `);
-          printWindow.document.close();
+          doc.close();
+          
+          toast.success("Print dialog opened", { id: toastId });
+          
+          // Give it some time to print then remove the iframe
+          setTimeout(() => {
+            if (document.body.contains(iframe)) {
+              document.body.removeChild(iframe);
+            }
+          }, 2000);
         }
       } catch (error) {
         console.error('Error printing pass:', error);
+        toast.error("Failed to generate print preview", { id: toastId });
       } finally {
         setPrintingVisitor(null);
       }

@@ -1,8 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import { History as HistoryIcon, Search, Calendar, Image as ImageIcon, Clock, User, Building2 } from 'lucide-react';
+import React, { useState, useMemo, useRef } from 'react';
+import { History as HistoryIcon, Search, Calendar, Image as ImageIcon, Clock, User, Building2, Printer, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'react-hot-toast';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import { Visitor } from '../types';
 import { cn } from '../lib/utils';
+import VisitorPass from '../components/VisitorPass';
 
 interface HistoryPageProps {
   visitors: Visitor[];
@@ -12,6 +16,8 @@ interface HistoryPageProps {
 export default function HistoryPage({ visitors, isLoading }: HistoryPageProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [printingVisitor, setPrintingVisitor] = useState<Visitor | null>(null);
+  const passRef = useRef<HTMLDivElement>(null);
 
   const filteredHistory = useMemo(() => {
     return visitors.filter(v => 
@@ -31,8 +37,116 @@ export default function HistoryPage({ visitors, isLoading }: HistoryPageProps) {
     });
   };
 
+  const handlePrint = async (visitor: Visitor) => {
+    setPrintingVisitor(visitor);
+    const toastId = toast.loading("Preparing pass for printing...");
+    
+    setTimeout(async () => {
+      const element = document.getElementById(`visitor-pass-${visitor.id}`);
+      if (!element) {
+        toast.error("Could not find pass element", { id: toastId });
+        setPrintingVisitor(null);
+        return;
+      }
+
+      try {
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow?.document;
+        if (doc) {
+          doc.write(`
+            <html>
+              <head>
+                <title>Print Visitor Pass</title>
+                <style>
+                  body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+                  img { max-width: 100%; height: auto; }
+                  @page { size: auto; margin: 0mm; }
+                </style>
+              </head>
+              <body>
+                <img src="${imgData}" />
+                <script>
+                  window.onload = () => {
+                    window.print();
+                  };
+                </script>
+              </body>
+            </html>
+          `);
+          doc.close();
+          toast.success("Print dialog opened", { id: toastId });
+          setTimeout(() => {
+            if (document.body.contains(iframe)) document.body.removeChild(iframe);
+          }, 2000);
+        }
+      } catch (error) {
+        console.error('Error printing pass:', error);
+        toast.error("Failed to generate print preview", { id: toastId });
+      } finally {
+        setPrintingVisitor(null);
+      }
+    }, 300);
+  };
+
+  const handleDownloadPDF = async (visitor: Visitor) => {
+    setPrintingVisitor(visitor);
+    const toastId = toast.loading("Generating PDF...");
+    
+    setTimeout(async () => {
+      const element = document.getElementById(`visitor-pass-${visitor.id}`);
+      if (!element) {
+        toast.error("Could not find pass element", { id: toastId });
+        setPrintingVisitor(null);
+        return;
+      }
+
+      try {
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: [100, 150]
+        });
+        
+        pdf.addImage(imgData, 'PNG', 0, 0, 100, 150);
+        pdf.save(`VisitorPass_${visitor.visitorName.replace(/\s+/g, '_')}.pdf`);
+        toast.success("PDF Downloaded", { id: toastId });
+      } catch (error) {
+        console.error('Error generating PDF:', error);
+        toast.error("Failed to generate PDF", { id: toastId });
+      } finally {
+        setPrintingVisitor(null);
+      }
+    }, 300);
+  };
+
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
+      {/* Hidden Pass for PDF Generation */}
+      <div className="fixed -left-[9999px] top-0">
+        {printingVisitor && <VisitorPass visitor={printingVisitor} />}
+      </div>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -129,9 +243,25 @@ export default function HistoryPage({ visitors, isLoading }: HistoryPageProps) {
                     <p className="text-[10px] uppercase font-bold text-slate-400">Purpose</p>
                     <p className="text-xs font-bold text-winter-slate">{v.purpose}</p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-[10px] uppercase font-bold text-slate-400">Date</p>
-                    <p className="text-xs font-bold text-slate-700">{formatDate(v.timestamp).split(',')[0]}</p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handlePrint(v)}
+                      className="p-2 text-slate-400 hover:text-winter-slate hover:bg-slate-50 rounded-lg transition-all"
+                      title="Print Pass"
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDownloadPDF(v)}
+                      className="p-2 text-slate-400 hover:text-winter-slate hover:bg-slate-50 rounded-lg transition-all"
+                      title="Download PDF"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                    <div className="text-right ml-2">
+                      <p className="text-[10px] uppercase font-bold text-slate-400">Date</p>
+                      <p className="text-xs font-bold text-slate-700">{formatDate(v.timestamp).split(',')[0]}</p>
+                    </div>
                   </div>
                 </div>
               </div>

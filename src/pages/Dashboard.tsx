@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { LayoutDashboard, Users, History, Settings, Bell, Search, Menu, X, LogOut, UserCheck as UserCheckIcon, TrendingUp, Calendar, Clock, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { LayoutDashboard, Users, History, Settings, Bell, Search, Menu, X, LogOut, UserCheck as UserCheckIcon, TrendingUp, Calendar, Clock, ArrowRight, Printer } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'motion/react';
+import html2canvas from 'html2canvas';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   LineChart, Line, Cell, PieChart, Pie, Legend
@@ -10,6 +11,7 @@ import { cn } from '../lib/utils';
 import VisitorForm from '../components/VisitorForm';
 import VisitorTable from '../components/VisitorTable';
 import ExitModal from '../components/ExitModal';
+import VisitorPass from '../components/VisitorPass';
 import VisitorsPage from './VisitorsPage';
 import HistoryPage from './HistoryPage';
 import { visitorService } from '../services/api';
@@ -31,6 +33,7 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [exitVisitorId, setExitVisitorId] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [printingVisitor, setPrintingVisitor] = useState<Visitor | null>(null);
 
   const fetchVisitors = async (isSilent = false) => {
     try {
@@ -151,6 +154,72 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
     }
   };
 
+  const handlePrint = async (visitor: Visitor) => {
+    setPrintingVisitor(visitor);
+    const toastId = toast.loading("Preparing pass for printing...");
+    
+    setTimeout(async () => {
+      const element = document.getElementById(`visitor-pass-${visitor.id}`);
+      if (!element) {
+        toast.error("Could not find pass element", { id: toastId });
+        setPrintingVisitor(null);
+        return;
+      }
+
+      try {
+        const canvas = await html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow?.document;
+        if (doc) {
+          doc.write(`
+            <html>
+              <head>
+                <title>Print Visitor Pass</title>
+                <style>
+                  body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+                  img { max-width: 100%; height: auto; }
+                  @page { size: auto; margin: 0mm; }
+                </style>
+              </head>
+              <body>
+                <img src="${imgData}" />
+                <script>
+                  window.onload = () => {
+                    window.print();
+                  };
+                </script>
+              </body>
+            </html>
+          `);
+          doc.close();
+          toast.success("Print dialog opened", { id: toastId });
+          setTimeout(() => {
+            if (document.body.contains(iframe)) document.body.removeChild(iframe);
+          }, 2000);
+        }
+      } catch (error) {
+        console.error('Error printing pass:', error);
+        toast.error("Failed to generate print preview", { id: toastId });
+      } finally {
+        setPrintingVisitor(null);
+      }
+    }, 300);
+  };
+
   const handleExitSubmit = async (remark: string, visitStatus: string) => {
     if (!exitVisitorId) return;
     try {
@@ -168,6 +237,10 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
 
   const renderDashboard = () => (
     <div className="space-y-8">
+      {/* Hidden Pass for PDF Generation */}
+      <div className="fixed -left-[9999px] top-0">
+        {printingVisitor && <VisitorPass visitor={printingVisitor} />}
+      </div>
       {/* Header with Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -339,14 +412,23 @@ export default function Dashboard({ user, onLogout }: DashboardProps) {
                     <p className="text-xs text-slate-500">{v.company} • {v.purpose}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-xs font-bold text-slate-700">{new Date(v.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-                  <span className={cn(
-                    "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full",
-                    v.status === 'IN' ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                  )}>
-                    {v.status}
-                  </span>
+                <div className="flex items-center gap-3">
+                  <button 
+                    onClick={() => handlePrint(v)}
+                    className="p-2 text-slate-400 hover:text-winter-slate hover:bg-slate-100 rounded-lg transition-all"
+                    title="Print Pass"
+                  >
+                    <Printer className="w-4 h-4" />
+                  </button>
+                  <div className="text-right">
+                    <p className="text-xs font-bold text-slate-700">{new Date(v.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                    <span className={cn(
+                      "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full",
+                      v.status === 'IN' ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                    )}>
+                      {v.status}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}
