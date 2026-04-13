@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Camera, RefreshCcw, CheckCircle2, User, Building2, MessageSquare, UserCheck, Image as ImageIcon, Upload } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'react-hot-toast';
 import { VisitorFormData } from '../types';
 import { cn } from '../lib/utils';
 
@@ -85,18 +86,44 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
     });
   };
 
+  const [isFlashing, setIsFlashing] = useState(false);
+
   const capturePhoto = async () => {
+    console.log("Capture attempt started...");
     if (videoRef.current && canvasRef.current) {
-      const context = canvasRef.current.getContext('2d');
+      setIsFlashing(true);
+      setTimeout(() => setIsFlashing(false), 150);
+      
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      const context = canvas.getContext('2d');
+      
       if (context) {
-        canvasRef.current.width = videoRef.current.videoWidth;
-        canvasRef.current.height = videoRef.current.videoHeight;
-        context.drawImage(videoRef.current, 0, 0);
-        const dataUrl = canvasRef.current.toDataURL('image/jpeg');
-        const compressed = await compressImage(dataUrl);
-        setPhoto(compressed);
-        stopCamera();
+        // Use videoWidth/Height if available, fallback to client dimensions
+        const width = video.videoWidth || 640;
+        const height = video.videoHeight || 480;
+        
+        console.log(`Capturing at ${width}x${height}`);
+        
+        canvas.width = width;
+        canvas.height = height;
+        
+        try {
+          context.drawImage(video, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+          const compressed = await compressImage(dataUrl);
+          setPhoto(compressed);
+          toast.success("Photo captured!");
+          console.log("Photo captured and compressed successfully");
+          stopCamera();
+        } catch (err) {
+          console.error("Error during capture/compression:", err);
+        }
+      } else {
+        console.error("Could not get 2D context from canvas");
       }
+    } else {
+      console.error("Video or Canvas ref is missing", { video: !!videoRef.current, canvas: !!canvasRef.current });
     }
   };
 
@@ -262,19 +289,38 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
           <div className="flex flex-col items-center justify-center space-y-4">
             <div className="relative w-full aspect-video max-w-sm bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 overflow-hidden flex items-center justify-center group">
               {isCameraActive ? (
-                <video 
-                  ref={videoRef} 
-                  autoPlay 
-                  playsInline 
-                  className="w-full h-full object-cover"
-                />
+                <div className="relative w-full h-full">
+                  <video 
+                    ref={videoRef} 
+                    autoPlay 
+                    playsInline 
+                    muted
+                    className="w-full h-full object-cover"
+                  />
+                  <AnimatePresence>
+                    {isFlashing && (
+                      <motion.div 
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="absolute inset-0 bg-white z-20"
+                      />
+                    )}
+                  </AnimatePresence>
+                </div>
               ) : photo ? (
-                <img 
-                  src={photo} 
-                  alt="Captured" 
-                  className="w-full h-full object-cover" 
-                  referrerPolicy="no-referrer"
-                />
+                <motion.div 
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="w-full h-full"
+                >
+                  <img 
+                    src={photo} 
+                    alt="Captured" 
+                    className="w-full h-full object-cover" 
+                    referrerPolicy="no-referrer"
+                  />
+                </motion.div>
               ) : (
                 <div className="text-center p-6">
                   <Camera className="w-12 h-12 text-slate-400 mx-auto mb-2" />
