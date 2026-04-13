@@ -26,9 +26,13 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [stream, setStream] = useState<MediaStream | null>(null);
+
+  const [isCameraLoading, setIsCameraLoading] = useState(false);
 
   const startCamera = async () => {
     try {
+      setIsCameraLoading(true);
       // Request camera with flexible constraints for better compatibility
       const constraints = {
         video: {
@@ -38,25 +42,29 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
         }
       };
       
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        // Ensure video plays on mobile
-        videoRef.current.setAttribute('playsinline', 'true');
-        videoRef.current.setAttribute('autoplay', 'true');
-        videoRef.current.setAttribute('muted', 'true');
-        
-        videoRef.current.onloadedmetadata = () => {
-          videoRef.current?.play().catch(e => console.error("Error playing video:", e));
-          setIsCameraActive(true);
-        };
-      }
+      const newStream = await navigator.mediaDevices.getUserMedia(constraints);
+      setStream(newStream);
+      setIsCameraActive(true);
+      toast.success("Camera ready");
     } catch (err) {
       console.error("Error accessing camera:", err);
       toast.error("Could not access camera. Please check permissions.");
+    } finally {
+      setIsCameraLoading(false);
     }
   };
+
+  // Attach stream to video element when it mounts
+  useEffect(() => {
+    if (isCameraActive && stream && videoRef.current) {
+      const video = videoRef.current;
+      video.srcObject = stream;
+      
+      video.onloadedmetadata = () => {
+        video.play().catch(e => console.error("Error playing video:", e));
+      };
+    }
+  }, [isCameraActive, stream]);
 
   const toggleCamera = () => {
     stopCamera();
@@ -66,11 +74,11 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
   };
 
   const stopCamera = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
+    if (stream) {
       stream.getTracks().forEach(track => track.stop());
-      setIsCameraActive(false);
+      setStream(null);
     }
+    setIsCameraActive(false);
   };
 
   const compressImage = (base64Str: string): Promise<string> => {
@@ -371,9 +379,15 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                     <button
                       type="button"
                       onClick={startCamera}
-                      className="bg-winter-slate text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-winter-dark transition-colors shadow-lg flex items-center gap-2"
+                      disabled={isCameraLoading}
+                      className="bg-winter-slate text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-winter-dark transition-colors shadow-lg flex items-center gap-2 disabled:opacity-50"
                     >
-                      <Camera className="w-4 h-4" /> Camera
+                      {isCameraLoading ? (
+                        <RefreshCcw className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Camera className="w-4 h-4" />
+                      )}
+                      {isCameraLoading ? "Starting..." : "Camera"}
                     </button>
                     <button
                       type="button"
