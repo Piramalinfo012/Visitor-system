@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Users, Clock, Search, Filter, Plus, X } from 'lucide-react';
+import { Users, Clock, Search, Filter, Plus, X, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import VisitorTable from '../components/VisitorTable';
 import VisitorForm from '../components/VisitorForm';
@@ -9,7 +9,7 @@ interface VisitorsPageProps {
   visitors: Visitor[];
   onExit: (id: string) => void;
   onEdit: (rowIndex: number, data: Partial<VisitorFormData>) => Promise<void>;
-  onDelete: (rowIndex: number) => Promise<void>;
+  onDelete?: (rowIndex: number) => Promise<void>;
   isLoading: boolean;
   onNewEntry: (data: VisitorFormData) => Promise<void>;
   isSubmitting: boolean;
@@ -17,15 +17,20 @@ interface VisitorsPageProps {
 
 export default function VisitorsPage({ visitors, onExit, onEdit, onDelete, isLoading, onNewEntry, isSubmitting }: VisitorsPageProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState('');
 
-  // Filter for Today's entries that are still "IN"
-  const activeVisitors = useMemo(() => {
-    const today = new Date().toLocaleDateString();
-    return visitors.filter(v => {
-      const vDate = new Date(v.timestamp).toLocaleDateString();
-      return vDate === today && v.status === 'IN';
-    });
-  }, [visitors]);
+  const getDateKey = (value: string | Date) => {
+    const date = value instanceof Date ? value : new Date(value);
+    if (isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const activeVisitors = useMemo(() => visitors.filter(v => 
+    v.status === 'IN' && (!selectedDate || getDateKey(v.timestamp) === selectedDate)
+  ), [visitors, selectedDate]);
 
   const handleFormSubmit = async (data: VisitorFormData) => {
     await onNewEntry(data);
@@ -33,25 +38,32 @@ export default function VisitorsPage({ visitors, onExit, onEdit, onDelete, isLoa
   };
 
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="w-full max-w-7xl mx-auto space-y-4 md:space-y-3">
+      <div className="flex min-w-0 flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Users className="w-8 h-8 text-winter-slate" />
-            Active Visitors (Today)
+          <h1 className="text-[clamp(1.35rem,6vw,1.7rem)] md:text-xl font-black md:font-bold text-slate-900 flex items-center gap-2 tracking-tight leading-tight">
+            <Users className="w-7 h-7 text-winter-slate" />
+            Active Visitors
           </h1>
-          <p className="text-slate-500 text-sm">Manage visitors currently inside the premises</p>
+          <p className="text-slate-500 text-sm leading-tight">Manage visitors currently inside the premises</p>
         </div>
         
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 bg-winter-light/20 px-4 py-2 rounded-xl border border-winter-light/30">
-            <Clock className="w-5 h-5 text-winter-slate" />
-            <span className="text-sm font-bold text-winter-dark">{activeVisitors.length} Active Now</span>
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:flex md:items-center gap-3 md:gap-4">
+          <div className="min-w-0 overflow-hidden rounded-2xl border border-winter-light/40 bg-gradient-to-br from-winter-light/30 via-white to-white px-4 py-2.5 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-winter-slate text-white shadow-md shadow-winter-slate/20">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 leading-tight">
+                <p className="text-xl font-black text-winter-dark">{activeVisitors.length}</p>
+                <p className="text-[11px] font-black uppercase tracking-wide text-winter-slate">Active Now</p>
+              </div>
+            </div>
           </div>
           
           <button 
             onClick={() => setIsFormOpen(true)}
-            className="flex items-center gap-2 bg-winter-slate text-white px-6 py-2.5 rounded-xl font-bold hover:bg-winter-dark transition-all shadow-lg shadow-winter-slate/20"
+            className="w-full min-w-0 flex items-center justify-center gap-2 bg-winter-slate text-white px-4 md:px-6 py-2.5 rounded-xl font-bold hover:bg-winter-dark transition-all shadow-lg shadow-winter-slate/20"
           >
             <Plus className="w-5 h-5" />
             New Entry
@@ -59,12 +71,31 @@ export default function VisitorsPage({ visitors, onExit, onEdit, onDelete, isLoa
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+      <div className="w-full max-w-full bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="px-4 py-3 md:py-2 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-600">
             <Filter className="w-4 h-4" />
-            Showing: Status "IN" & Date "Today"
+            Showing: Status "IN"{selectedDate ? ` & Date "${selectedDate}"` : ""}
           </div>
+          <label className="flex w-full md:w-auto items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 shadow-sm">
+            <Calendar className="w-4 h-4 text-winter-slate" />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={e => setSelectedDate(e.target.value)}
+              className="w-full md:w-40 bg-transparent text-sm font-semibold text-slate-700 outline-none"
+            />
+            {selectedDate && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate("")}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                title="Clear date"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </label>
         </div>
         
         <VisitorTable 
@@ -79,7 +110,7 @@ export default function VisitorsPage({ visitors, onExit, onEdit, onDelete, isLoa
       {/* New Entry Modal */}
       <AnimatePresence>
         {isFormOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4 overflow-x-hidden">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -92,7 +123,7 @@ export default function VisitorsPage({ visitors, onExit, onEdit, onDelete, isLoa
               initial={{ scale: 0.95, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto"
+              className="relative w-full max-w-4xl max-h-[92vh] md:max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-t-3xl md:rounded-none"
             >
               <div className="absolute top-4 right-4 z-10">
                 <button 

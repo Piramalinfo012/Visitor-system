@@ -28,6 +28,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
     v.contactNo.includes(searchTerm) ||
     v.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
     v.meetingPerson.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (v.entryBy || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     v.visitorName.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -50,10 +51,10 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
         const pdf = new jsPDF({
           orientation: 'portrait',
           unit: 'mm',
-          format: [canvas.width * 0.264583 / 2, canvas.height * 0.264583 / 2]
+          format: [86, 120]
         });
 
-        pdf.addImage(imgData, 'PNG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight());
+        pdf.addImage(imgData, 'PNG', 0, 0, 86, 120);
         pdf.save(`Visitor_Pass_${visitor.visitorName.replace(/\s+/g, '_')}.pdf`);
       } catch (error) {
         console.error('Error generating PDF:', error);
@@ -102,9 +103,9 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
               <head>
                 <title>Print Visitor Pass</title>
                 <style>
-                  body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
-                  img { max-width: 100%; height: auto; }
-                  @page { size: auto; margin: 0mm; }
+                  body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #fff; }
+                  img { width: 86mm; height: auto; display: block; }
+                  @page { size: 86mm 120mm; margin: 0mm; }
                 </style>
               </head>
               <body>
@@ -161,36 +162,154 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full max-w-full space-y-3 md:space-y-2">
       {/* Hidden Pass for PDF Generation */}
       <div className="fixed -left-[9999px] top-0">
         {printingVisitor && <VisitorPass visitor={printingVisitor} />}
       </div>
 
       {/* Search Bar */}
-      <div className="relative max-w-md">
+      <div className="relative w-full max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
         <input
           type="text"
           placeholder="Search by name, contact, company..."
-          className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-winter-slate outline-none transition-all shadow-sm"
+          className="w-full min-w-0 pl-10 pr-4 py-3 md:py-2 text-base md:text-sm bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-winter-slate outline-none transition-all shadow-sm"
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
         />
       </div>
 
+      <div className="md:hidden space-y-3 w-full max-w-full">
+        {isLoading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="animate-pulse rounded-xl border border-slate-100 bg-white p-3">
+              <div className="h-14 bg-slate-100 rounded-lg" />
+            </div>
+          ))
+        ) : filteredVisitors.length === 0 ? (
+          <div className="rounded-xl border border-slate-100 bg-white px-4 py-10 text-center text-sm italic text-slate-400">
+            No visitors found matching your search.
+          </div>
+        ) : (
+          filteredVisitors.map((visitor) => (
+            <motion.div
+              layout
+              key={visitor.id}
+              className="w-full min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm space-y-3"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 cursor-zoom-in shrink-0"
+                  onClick={() => visitor.photo && setSelectedPhoto(visitor.photo)}
+                >
+                  {visitor.photo ? (
+                    <img
+                      src={visitor.photo}
+                      alt="Visitor"
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-slate-50 text-slate-300">
+                      <User className="w-6 h-6" />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-slate-900 truncate">{visitor.visitorName}</p>
+                      <p className="text-xs text-slate-500 truncate">{visitor.contactNo} - {visitor.company}</p>
+                      {visitor.entryBy && <p className="text-[10px] font-bold uppercase text-winter-slate truncate">Entry By: {visitor.entryBy}</p>}
+                    </div>
+                    <span className={cn(
+                      "shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
+                      visitor.status === 'IN'
+                        ? "bg-winter-light/30 text-winter-slate"
+                        : "bg-winter-muted/30 text-winter-dark"
+                    )}>
+                      {visitor.status}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <p className="font-bold uppercase text-slate-400">Purpose</p>
+                      <p className="font-semibold text-slate-700">{visitor.purpose}</p>
+                    </div>
+                    <div>
+                      <p className="font-bold uppercase text-slate-400">Meeting</p>
+                      <p className="font-semibold text-slate-700 truncate">{visitor.meetingPerson}</p>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[11px] text-slate-500 flex items-center gap-1 font-bold">
+                    <Clock className="w-3 h-3 text-winter-slate" /> IN: {formatDate(visitor.timestamp)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2">
+                {onEdit && visitor.status === 'IN' && (
+                  <button
+                    onClick={() => handleStartEdit(visitor)}
+                    className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition-all shadow-sm active:scale-95"
+                    title="Edit Visitor"
+                  >
+                    <Edit2 className="w-5 h-5" />
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    onClick={() => handleDelete(visitor)}
+                    className="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-all shadow-sm active:scale-95"
+                    title="Delete Visitor"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                )}
+                <button
+                  onClick={() => handlePrint(visitor)}
+                  disabled={printingVisitor !== null}
+                  className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all shadow-sm active:scale-95"
+                  title="Print Pass"
+                >
+                  <Printer className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={() => handleDownloadPDF(visitor)}
+                  disabled={printingVisitor !== null}
+                  className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all shadow-sm active:scale-95"
+                  title="Download Pass"
+                >
+                  <Download className="w-5 h-5" />
+                </button>
+                {visitor.status === 'IN' ? (
+                  <button
+                    onClick={() => onExit(visitor.rowIndex?.toString() || visitor.id)}
+                    className="inline-flex min-w-[72px] items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 text-white rounded-xl text-sm font-black hover:bg-emerald-700 transition-all active:scale-95 shadow-md shadow-emerald-600/20"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    OUT
+                  </button>
+                ) : (
+                  <span className="text-[10px] text-slate-400 font-black uppercase italic">Done</span>
+                )}
+              </div>
+            </motion.div>
+          ))
+        )}
+      </div>
       {/* Table Container */}
-      <div className="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px]">
+      <div className="hidden md:block w-full max-w-full bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+        <div className="responsive-scroll">
+          <table className="w-full min-w-[800px] text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Visitor</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Purpose</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Meeting With</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Timestamps</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-slate-500 uppercase tracking-wider">Visitor</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-slate-500 uppercase tracking-wider">Purpose</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-slate-500 uppercase tracking-wider">Meeting With</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-slate-500 uppercase tracking-wider">Timestamps</th>
+                <th className="px-4 py-2.5 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -215,10 +334,10 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                     key={visitor.id} 
                     className="hover:bg-slate-50/50 transition-colors group"
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-2">
                       <div className="flex items-center gap-3">
                         <div 
-                          className="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 cursor-zoom-in group/photo shrink-0"
+                          className="relative w-10 h-10 rounded-lg overflow-hidden border border-slate-200 cursor-zoom-in group/photo shrink-0"
                           onClick={() => visitor.photo && setSelectedPhoto(visitor.photo)}
                         >
                           {visitor.photo ? (
@@ -241,7 +360,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                         </div>
                         <div className="min-w-0 flex-1">
                           {editingId === visitor.id ? (
-                            <div className="space-y-2">
+                            <div className="w-full max-w-full space-y-3 md:space-y-2">
                               <input
                                 className="w-full px-2 py-1 text-sm border rounded"
                                 value={editData.visitorName}
@@ -266,14 +385,15 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                               <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
                                 {visitor.contactNo} • {visitor.company}
                               </p>
+                              {visitor.entryBy && <p className="text-[10px] font-bold uppercase text-winter-slate truncate">Entry By: {visitor.entryBy}</p>}
                             </>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-2">
                       {editingId === visitor.id ? (
-                        <div className="space-y-2">
+                        <div className="w-full max-w-full space-y-3 md:space-y-2">
                           <select
                             className="w-full px-2 py-1 text-xs border rounded"
                             value={editData.purpose}
@@ -298,7 +418,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                         </>
                       )}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-2">
                       {editingId === visitor.id ? (
                         <input
                           className="w-full px-2 py-1 text-xs border rounded"
@@ -312,7 +432,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-2">
                         <span className={cn(
                           "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
                           visitor.status === 'IN' 
@@ -322,7 +442,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                         {visitor.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-2">
                       <div className="space-y-1">
                         <p className="text-[10px] text-slate-500 flex items-center gap-1 font-bold">
                           <Clock className="w-3 h-3 text-winter-slate" /> IN: {formatDate(visitor.timestamp)}
@@ -334,8 +454,8 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="px-4 py-2 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
                         {editingId === visitor.id ? (
                           <>
                             <button
@@ -358,7 +478,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                             {onEdit && visitor.status === 'IN' && (
                               <button
                                 onClick={() => handleStartEdit(visitor)}
-                                className="p-2 text-slate-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-all"
+                                className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition-all shadow-sm active:scale-95"
                                 title="Edit Visitor"
                               >
                                 <Edit2 className="w-5 h-5" />
@@ -367,7 +487,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                             {onDelete && (
                               <button
                                 onClick={() => handleDelete(visitor)}
-                                className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+                                className="p-2 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-all shadow-sm active:scale-95"
                                 title="Delete Visitor"
                               >
                                 <Trash2 className="w-5 h-5" />
@@ -376,7 +496,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                             <button
                               onClick={() => handlePrint(visitor)}
                               disabled={printingVisitor !== null}
-                              className="p-2 text-slate-400 hover:text-winter-slate hover:bg-winter-slate/10 rounded-lg transition-all active:scale-95"
+                              className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all shadow-sm active:scale-95"
                               title="Print Pass"
                             >
                               <Printer className="w-5 h-5" />
@@ -384,7 +504,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                             <button
                               onClick={() => handleDownloadPDF(visitor)}
                               disabled={printingVisitor !== null}
-                              className="p-2 text-slate-400 hover:text-winter-slate hover:bg-winter-slate/10 rounded-lg transition-all active:scale-95"
+                              className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-all shadow-sm active:scale-95"
                               title="Download Pass"
                             >
                               <Download className="w-5 h-5" />
@@ -392,7 +512,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
                             {visitor.status === 'IN' ? (
                               <button
                                 onClick={() => onExit(visitor.rowIndex?.toString() || visitor.id)}
-                                className="inline-flex items-center gap-2 px-4 py-2 bg-winter-slate/10 text-winter-slate rounded-lg text-sm font-black hover:bg-winter-slate hover:text-white transition-all active:scale-95 shadow-sm"
+                                className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 text-white rounded-xl text-sm font-black hover:bg-emerald-700 transition-all active:scale-95 shadow-md shadow-emerald-600/20"
                               >
                                 <LogOut className="w-4 h-4" />
                                 OUT
@@ -428,7 +548,7 @@ export default function VisitorTable({ visitors, onExit, onEdit, onDelete, isLoa
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="relative max-w-3xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl"
+              className="relative max-w-3xl w-full max-h-[90vh] bg-white rounded-3xl overflow-hidden shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
               <img 

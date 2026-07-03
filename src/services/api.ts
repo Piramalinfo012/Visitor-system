@@ -20,7 +20,33 @@ export const visitorService = {
       
       const safeIsoDate = (val: any) => {
         if (!val) return undefined;
-        const date = new Date(val);
+        if (val instanceof Date) return isNaN(val.getTime()) ? undefined : val.toISOString();
+
+        const raw = val.toString().trim();
+        const match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:,?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+
+        if (match) {
+          const first = Number(match[1]);
+          const second = Number(match[2]);
+          const year = Number(match[3]);
+          let hour = Number(match[4] || 0);
+          const minute = Number(match[5] || 0);
+          const secondPart = Number(match[6] || 0);
+          const meridiem = match[7]?.toUpperCase();
+
+          if (meridiem === 'PM' && hour < 12) hour += 12;
+          if (meridiem === 'AM' && hour === 12) hour = 0;
+
+          const firstHasLeadingZero = match[1].length > 1 && match[1].startsWith('0');
+          const useDayFirst = first > 12 || (first <= 12 && second <= 12 && firstHasLeadingZero);
+          const day = useDayFirst ? first : second;
+          const month = useDayFirst ? second : first;
+          const parsed = new Date(year, month - 1, day, hour, minute, secondPart);
+
+          if (!isNaN(parsed.getTime())) return parsed.toISOString();
+        }
+
+        const date = new Date(raw);
         return isNaN(date.getTime()) ? undefined : date.toISOString();
       };
 
@@ -66,6 +92,7 @@ export const visitorService = {
           visitStatus: row[12]?.toString() as any || 'Pending',
           exitTime: safeIsoDate(row[9]),
           finalRemark: row[10]?.toString() || '',
+          entryBy: row[13]?.toString() || '',
           photo: getDirectDriveUrl(row[11]?.toString() || null),
           rowIndex: i + 4
         });
@@ -145,7 +172,8 @@ export const visitorService = {
         '',               // 9: EXIT TIME (Col J)
         '',               // 10: REMARK (Col K)
         photoUrl || '',   // 11: IMAGE URL (Col L)
-        'Pending'         // 12: VISIT STATUS (Col M)
+        'Pending',        // 12: VISIT STATUS (Col M)
+        (data as any).entryBy || '' // 13: ENTRY BY NAME (Col N)
       ];
 
       console.log('Inserting row into sheet with data:', rowData);

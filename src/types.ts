@@ -11,6 +11,7 @@ export interface Visitor {
   visitStatus?: 'Completed' | 'Pending' | 'Revisit';
   exitTime?: string;
   finalRemark?: string;
+  entryBy?: string;
   photo: string; 
   rowIndex?: number;
 }

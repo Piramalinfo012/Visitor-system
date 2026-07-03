@@ -194,44 +194,19 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
     <motion.div 
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden"
+      className="w-full max-w-full bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden"
     >
-      <div className="bg-winter-dark px-6 py-4">
-        <h2 className="text-white font-semibold text-lg flex items-center gap-2">
+      <div className="bg-winter-dark px-4 sm:px-6 py-4">
+        <h2 className="text-white font-semibold text-[clamp(1rem,4.5vw,1.125rem)] flex items-center gap-2">
           <UserCheck className="w-5 h-5 text-winter-light" />
           New Visitor Entry
         </h2>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 sm:space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 min-w-0">
           {/* Left Column: Form Fields */}
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-sm font-medium text-slate-400 flex items-center gap-2">
-                  ID (Auto)
-                </label>
-                <input
-                  disabled
-                  type="text"
-                  className="w-full px-4 py-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-500 cursor-not-allowed"
-                  value="AUTO-GEN"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium text-slate-400 flex items-center gap-2">
-                  TIMESTAMP (Auto)
-                </label>
-                <input
-                  disabled
-                  type="text"
-                  className="w-full px-4 py-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-500 cursor-not-allowed"
-                  value={new Date().toLocaleDateString()}
-                />
-              </div>
-            </div>
-
+          <div className="space-y-4 min-w-0">
             <div className="space-y-1">
               <label className="text-sm font-medium text-slate-700 flex items-center gap-2">
                 <User className="w-4 h-4" /> Visitor Name
@@ -240,7 +215,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                 required
                 type="text"
                 placeholder="Full name of visitor"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
+                className="w-full min-w-0 px-4 py-3 md:py-2.5 text-base md:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
                 value={formData.visitorName}
                 onChange={e => setFormData({ ...formData, visitorName: e.target.value })}
               />
@@ -254,7 +229,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                 required
                 type="tel"
                 placeholder="Enter 10 digit number"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
+                className="w-full min-w-0 px-4 py-3 md:py-2.5 text-base md:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
                 value={formData.contactNo}
                 onChange={e => setFormData({ ...formData, contactNo: e.target.value })}
               />
@@ -268,7 +243,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                 required
                 type="text"
                 placeholder="Visitor's company name"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
+                className="w-full min-w-0 px-4 py-3 md:py-2.5 text-base md:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
                 value={formData.company}
                 onChange={e => setFormData({ ...formData, company: e.target.value })}
               />
@@ -280,7 +255,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
               </label>
               <select
                 required
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
+                className="w-full min-w-0 px-4 py-3 md:py-2.5 text-base md:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
                 value={formData.purpose}
                 onChange={e => setFormData({ ...formData, purpose: e.target.value })}
               >
@@ -300,7 +275,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                 required
                 type="text"
                 placeholder="Name of person to meet"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
+                className="w-full min-w-0 px-4 py-3 md:py-2.5 text-base md:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none"
                 value={formData.meetingPerson}
                 onChange={e => setFormData({ ...formData, meetingPerson: e.target.value })}
               />
@@ -313,7 +288,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
               <textarea
                 rows={2}
                 placeholder="Any additional notes"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none resize-none"
+                className="w-full min-w-0 px-4 py-3 md:py-2.5 text-base md:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-winter-slate focus:border-transparent transition-all outline-none resize-none"
                 value={formData.remark}
                 onChange={e => setFormData({ ...formData, remark: e.target.value })}
               />
@@ -321,8 +296,8 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
           </div>
 
           {/* Right Column: Camera & Gallery Integration */}
-          <div className="flex flex-col items-center justify-center space-y-4">
-            <div className="relative w-full aspect-video max-w-sm bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 overflow-hidden flex items-center justify-center group">
+          <div className="min-w-0 flex flex-col items-center justify-center space-y-4">
+            <div className="relative w-full max-w-sm aspect-[4/3] sm:aspect-video bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 overflow-hidden flex items-center justify-center group">
               {isCameraActive ? (
                 <div className="relative w-full h-full">
                   <video 
@@ -373,14 +348,14 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                 </div>
               )}
               
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
+              <div className="absolute bottom-3 left-1/2 w-[calc(100%-1.5rem)] -translate-x-1/2 flex flex-wrap justify-center gap-2">
                 {!isCameraActive && (
                   <>
                     <button
                       type="button"
                       onClick={startCamera}
                       disabled={isCameraLoading}
-                      className="bg-winter-slate text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-winter-dark transition-colors shadow-lg flex items-center gap-2 disabled:opacity-50"
+                      className="min-w-0 flex-1 sm:flex-none justify-center bg-winter-slate text-white px-3 sm:px-4 py-2 rounded-full text-sm font-medium hover:bg-winter-dark transition-colors shadow-lg flex items-center gap-2 disabled:opacity-50"
                     >
                       {isCameraLoading ? (
                         <RefreshCcw className="w-4 h-4 animate-spin" />
@@ -392,7 +367,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="bg-winter-muted text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-winter-slate transition-colors shadow-lg flex items-center gap-2"
+                      className="min-w-0 flex-1 sm:flex-none justify-center bg-winter-muted text-white px-3 sm:px-4 py-2 rounded-full text-sm font-medium hover:bg-winter-slate transition-colors shadow-lg flex items-center gap-2"
                     >
                       <Upload className="w-4 h-4" /> Gallery
                     </button>
@@ -402,7 +377,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                   <button
                     type="button"
                     onClick={capturePhoto}
-                    className="bg-winter-light text-winter-dark px-4 py-2 rounded-full text-sm font-medium hover:bg-white transition-colors shadow-lg flex items-center gap-2"
+                    className="justify-center bg-winter-light text-winter-dark px-4 py-2 rounded-full text-sm font-medium hover:bg-white transition-colors shadow-lg flex items-center gap-2"
                   >
                     <div className="w-3 h-3 bg-winter-dark rounded-full animate-pulse" /> Capture
                   </button>
@@ -411,7 +386,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
                   <button
                     type="button"
                     onClick={() => setPhoto(null)}
-                    className="bg-winter-dark text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-black transition-colors shadow-lg flex items-center gap-2"
+                    className="justify-center bg-winter-dark text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-black transition-colors shadow-lg flex items-center gap-2"
                   >
                     <RefreshCcw className="w-4 h-4" /> Remove
                   </button>
@@ -435,7 +410,7 @@ export default function VisitorForm({ onSubmit, isLoading }: VisitorFormProps) {
             disabled={isLoading}
             type="submit"
             className={cn(
-              "w-full py-3.5 rounded-xl font-semibold text-white transition-all shadow-lg flex items-center justify-center gap-2",
+              "w-full min-h-12 py-3.5 rounded-xl font-semibold text-white transition-all shadow-lg flex items-center justify-center gap-2 text-base md:text-sm",
               isLoading 
                 ? "bg-slate-300 cursor-not-allowed" 
                 : "bg-winter-slate hover:bg-winter-dark active:scale-[0.98]"
